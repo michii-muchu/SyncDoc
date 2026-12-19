@@ -1,8 +1,11 @@
 
 const mongoose = require("mongoose");
 const Document = require("../models/Document");
+const { createDocumentAST } = require("../services/astService");
+const { validateDocumentAST } = require("../services/astValidator");
 
 // 1. Create a new document
+
 const createDocument = async (req, res, next) => {
   try {
     const { title, ownerId, content } = req.body;
@@ -21,10 +24,26 @@ const createDocument = async (req, res, next) => {
       });
     }
 
+    // Convert plain text into AST
+    const rawContent = content || "";
+
+    const documentContent =
+      typeof rawContent === "string"
+        ? createDocumentAST(rawContent)
+        : rawContent;
+
+    // Validate AST structure
+    if (!validateDocumentAST(documentContent)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document AST structure",
+      });
+    }
+
     const document = await Document.create({
       title: title.trim(),
       owner: ownerId,
-      content: content || "",
+      content: documentContent,
     });
 
     return res.status(201).json({
