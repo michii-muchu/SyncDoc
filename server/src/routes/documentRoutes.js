@@ -8,18 +8,20 @@ const {
   getAllDocuments,
   getDocumentById,
   deleteDocument,
+  insertDocumentText,
+  deleteDocumentText,
+  updateDocumentText,
 } = require("../controllers/documentController");
 
-// Create document
+// Existing CRUD routes
 router.post("/", createDocument);
-
-// Get all documents
 router.get("/", getAllDocuments);
-
-// Get one document
 router.get("/:id", getDocumentById);
-
-// Delete document
 router.delete("/:id", deleteDocument);
+
+// AST editing routes
+router.post("/:id/insert", insertDocumentText);
+router.post("/:id/delete", deleteDocumentText);
+router.put("/:id/update", updateDocumentText);
 
 module.exports = router;

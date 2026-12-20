@@ -4,6 +4,12 @@ const Document = require("../models/Document");
 const { createDocumentAST } = require("../services/astService");
 const { validateDocumentAST } = require("../services/astValidator");
 
+const {
+  insertText,
+  deleteText,
+  updateText,
+} = require("../services/astOperations");
+
 // 1. Create a new document
 
 const createDocument = async (req, res, next) => {
@@ -166,9 +172,174 @@ const deleteDocument = async (req, res, next) => {
   }
 };
 
+
+// 5. Insert text into AST
+const insertDocumentText = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { ownerId, paragraphIndex, textNodeIndex, offset, newText } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id) ||
+        !mongoose.Types.ObjectId.isValid(ownerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document ID or ownerId",
+      });
+    }
+
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    document.content = insertText(
+      document.content,
+      paragraphIndex,
+      textNodeIndex,
+      offset,
+      newText
+    );
+
+    document.markModified("content");
+    await document.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Text inserted successfully",
+      data: document.content,
+    });
+  } catch (error) {
+    if (error.message.startsWith("Invalid")) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    next(error);
+  }
+};
+
+// 6. Delete text from AST
+const deleteDocumentText = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { ownerId, paragraphIndex, textNodeIndex, startOffset, endOffset } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id) ||
+        !mongoose.Types.ObjectId.isValid(ownerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document ID or ownerId",
+      });
+    }
+
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    document.content = deleteText(
+      document.content,
+      paragraphIndex,
+      textNodeIndex,
+      startOffset,
+      endOffset
+    );
+
+    document.markModified("content");
+    await document.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Text deleted successfully",
+      data: document.content,
+    });
+  } catch (error) {
+    if (error.message.startsWith("Invalid")) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    next(error);
+  }
+};
+
+// 7. Update text in AST
+const updateDocumentText = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { ownerId, paragraphIndex, textNodeIndex, newText } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id) ||
+        !mongoose.Types.ObjectId.isValid(ownerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document ID or ownerId",
+      });
+    }
+
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    document.content = updateText(
+      document.content,
+      paragraphIndex,
+      textNodeIndex,
+      newText
+    );
+
+    document.markModified("content");
+    await document.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Text updated successfully",
+      data: document.content,
+    });
+  } catch (error) {
+    if (error.message.startsWith("Invalid")) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    next(error);
+  }
+};
+
 module.exports = {
   createDocument,
   getAllDocuments,
   getDocumentById,
   deleteDocument,
+  insertDocumentText,
+  deleteDocumentText,
+  updateDocumentText,
 };
