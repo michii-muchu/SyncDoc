@@ -11,6 +11,7 @@ const {
   insertDocumentText,
   deleteDocumentText,
   updateDocumentText,
+  getDocumentVersions
 } = require("../controllers/documentController");
 
 // Existing CRUD routes
@@ -18,6 +19,7 @@ router.post("/", createDocument);
 router.get("/", getAllDocuments);
 router.get("/:id", getDocumentById);
 router.delete("/:id", deleteDocument);
+router.get("/:id/versions", getDocumentVersions);
 
 // AST editing routes
 router.post("/:id/insert", insertDocumentText);

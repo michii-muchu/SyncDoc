@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const Document = require("../models/Document");
 const { createDocumentAST } = require("../services/astService");
 const { validateDocumentAST } = require("../services/astValidator");
+const { createDocumentVersion } = require("../services/versionService");
+const DocumentVersion = require("../models/DocumentVersion");
 
 const {
   insertText,
@@ -11,7 +13,6 @@ const {
 } = require("../services/astOperations");
 
 // 1. Create a new document
-
 const createDocument = async (req, res, next) => {
   try {
     const { title, ownerId, content } = req.body;
@@ -51,7 +52,8 @@ const createDocument = async (req, res, next) => {
       owner: ownerId,
       content: documentContent,
     });
-
+    await createDocumentVersion(document._id, document.content);
+    
     return res.status(201).json({
       success: true,
       message: "Document created successfully",
@@ -210,6 +212,7 @@ const insertDocumentText = async (req, res, next) => {
 
     document.markModified("content");
     await document.save();
+    await createDocumentVersion(document._id, document.content);
 
     return res.status(200).json({
       success: true,
@@ -264,6 +267,7 @@ const deleteDocumentText = async (req, res, next) => {
 
     document.markModified("content");
     await document.save();
+    await createDocumentVersion(document._id, document.content);
 
     return res.status(200).json({
       success: true,
@@ -317,6 +321,7 @@ const updateDocumentText = async (req, res, next) => {
 
     document.markModified("content");
     await document.save();
+    await createDocumentVersion(document._id, document.content);
 
     return res.status(200).json({
       success: true,
@@ -334,6 +339,51 @@ const updateDocumentText = async (req, res, next) => {
   }
 };
 
+
+const getDocumentVersions = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { ownerId } = req.query;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !mongoose.Types.ObjectId.isValid(ownerId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid document ID and ownerId are required",
+      });
+    }
+
+    // Verify document ownership
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    // Fetch all versions in ascending order
+    const versions = await DocumentVersion.find({
+      document: id,
+    }).sort({ versionNumber: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: versions.length,
+      data: versions,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createDocument,
   getAllDocuments,
@@ -342,4 +392,5 @@ module.exports = {
   insertDocumentText,
   deleteDocumentText,
   updateDocumentText,
+  getDocumentVersions,
 };
