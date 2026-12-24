@@ -384,6 +384,87 @@ const getDocumentVersions = async (req, res, next) => {
   }
 };
 
+
+const restoreDocumentVersion = async (req, res, next) => {
+  try {
+    const { id, versionNumber } = req.params;
+    const { ownerId } = req.body;
+
+    // Validate IDs
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !mongoose.Types.ObjectId.isValid(ownerId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document ID or ownerId",
+      });
+    }
+
+    // Validate version number
+    const selectedVersionNumber = Number(versionNumber);
+
+    if (
+      !Number.isInteger(selectedVersionNumber) ||
+      selectedVersionNumber < 1
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid version number",
+      });
+    }
+
+    // Find document and verify ownership
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    // Find selected version
+    const selectedVersion = await DocumentVersion.findOne({
+      document: id,
+      versionNumber: selectedVersionNumber,
+    });
+
+    if (!selectedVersion) {
+      return res.status(404).json({
+        success: false,
+        message: "Document version not found",
+      });
+    }
+
+    // Restore selected version content
+    document.content = structuredClone(selectedVersion.content);
+
+    document.markModified("content");
+    await document.save();
+
+    // Save restored content as a NEW version
+    const newVersion = await createDocumentVersion(
+      document._id,
+      document.content
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Document version restored successfully",
+      restoredFromVersion: selectedVersionNumber,
+      newVersionNumber: newVersion.versionNumber,
+      data: document,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+  
 module.exports = {
   createDocument,
   getAllDocuments,
@@ -393,4 +474,5 @@ module.exports = {
   deleteDocumentText,
   updateDocumentText,
   getDocumentVersions,
+  restoreDocumentVersion, 
 };
