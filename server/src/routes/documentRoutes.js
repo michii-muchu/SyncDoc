@@ -13,6 +13,9 @@ const {
   updateDocumentText,
   getDocumentVersions,
   restoreDocumentVersion,
+  addCollaborator,
+  updateCollaboratorRole,
+  removeCollaborator,
 } = require("../controllers/documentController");
 
 // Existing CRUD routes
@@ -24,7 +27,10 @@ router.post(
   "/:id/versions/:versionNumber/restore",
   restoreDocumentVersion
 );
+router.post("/:id/collaborators", addCollaborator);
+router.put("/:id/collaborators/:userId", updateCollaboratorRole);
 router.get("/:id/versions", getDocumentVersions);
+router.delete("/:id/collaborators/:userId", removeCollaborator);
 
 // AST editing routes
 router.post("/:id/insert", insertDocumentText);

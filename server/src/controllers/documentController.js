@@ -5,6 +5,7 @@ const { createDocumentAST } = require("../services/astService");
 const { validateDocumentAST } = require("../services/astValidator");
 const { createDocumentVersion } = require("../services/versionService");
 const DocumentVersion = require("../models/DocumentVersion");
+const User = require("../models/User");
 
 const {
   insertText,
@@ -465,6 +466,202 @@ const restoreDocumentVersion = async (req, res, next) => {
   }
 };
   
+
+// Add a collaborator to a document
+const addCollaborator = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { ownerId, userId, role } = req.body;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !mongoose.Types.ObjectId.isValid(ownerId) ||
+      !mongoose.Types.ObjectId.isValid(userId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ID",
+      });
+    }
+
+    if (!["editor", "viewer"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Role must be editor or viewer",
+      });
+    }
+
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    const userExists = await User.findById(userId);
+
+    if (!userExists) {
+      return res.status(404).json({
+        success: false,
+        message: "Collaborator user not found",
+      });
+    }
+
+    if (document.owner.toString() === userId) {
+      return res.status(400).json({
+        success: false,
+        message: "Owner cannot be added as collaborator",
+      });
+    }
+
+    const alreadyAdded = document.collaborators.some(
+      (collaborator) => collaborator.user.toString() === userId
+    );
+
+    if (alreadyAdded) {
+      return res.status(409).json({
+        success: false,
+        message: "User is already a collaborator",
+      });
+    }
+
+    document.collaborators.push({ user: userId, role });
+    await document.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Collaborator added successfully",
+      data: document.collaborators,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+// Update collaborator role
+const updateCollaboratorRole = async (req, res, next) => {
+  try {
+    const { id, userId } = req.params;
+    const { ownerId, role } = req.body;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !mongoose.Types.ObjectId.isValid(ownerId) ||
+      !mongoose.Types.ObjectId.isValid(userId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ID",
+      });
+    }
+
+    if (!["editor", "viewer"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Role must be editor or viewer",
+      });
+    }
+
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    const collaborator = document.collaborators.find(
+      (item) => item.user.toString() === userId
+    );
+
+    if (!collaborator) {
+      return res.status(404).json({
+        success: false,
+        message: "Collaborator not found",
+      });
+    }
+
+    collaborator.role = role;
+    await document.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Collaborator role updated successfully",
+      data: document.collaborators,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+// Remove a collaborator
+const removeCollaborator = async (req, res, next) => {
+  try {
+    const { id, userId } = req.params;
+    const { ownerId } = req.body;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !mongoose.Types.ObjectId.isValid(ownerId) ||
+      !mongoose.Types.ObjectId.isValid(userId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ID",
+      });
+    }
+
+    const document = await Document.findOne({
+      _id: id,
+      owner: ownerId,
+      isArchived: false,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found",
+      });
+    }
+
+    const initialCount = document.collaborators.length;
+
+    document.collaborators = document.collaborators.filter(
+      (item) => item.user.toString() !== userId
+    );
+
+    if (document.collaborators.length === initialCount) {
+      return res.status(404).json({
+        success: false,
+        message: "Collaborator not found",
+      });
+    }
+
+    await document.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Collaborator removed successfully",
+      data: document.collaborators,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createDocument,
   getAllDocuments,
@@ -475,4 +672,7 @@ module.exports = {
   updateDocumentText,
   getDocumentVersions,
   restoreDocumentVersion, 
+  addCollaborator,
+  updateCollaboratorRole,
+  removeCollaborator,
 };
